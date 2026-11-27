@@ -1,0 +1,233 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitive helpers
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isTeacher() {
+      return isVerifiedUser() && request.auth.token.email == 'sop6584@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidLevel(level) {
+      return level is int && level >= 1 && level <= 3;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'currentLevel', 'totalEntries', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'currentLevel', 'totalEntries', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && isValidLevel(data.currentLevel)
+        && data.totalEntries is int
+        && data.totalEntries >= 0
+        && data.totalEntries <= 100000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAiFeedback(fb) {
+      return fb is map
+        && fb.keys().hasAll(['praise', 'fix', 'question', 'koreanHelp'])
+        && fb.keys().hasOnly(['praise', 'fix', 'question', 'koreanHelp', 'correctedDraft'])
+        && fb.praise is string && fb.praise.size() <= 1500
+        && fb.fix is string && fb.fix.size() <= 2500
+        && fb.question is string && fb.question.size() <= 1000
+        && fb.koreanHelp is string && fb.koreanHelp.size() <= 3000
+        && (!('correctedDraft' in fb) || (fb.correctedDraft is string && fb.correctedDraft.size() <= 4000));
+    }
+
+    function isValidImprovementAnalysis(ia) {
+      return ia is map
+        && ia.keys().hasAll([
+          'grammar',
+          'vocabulary',
+          'naturalExpressions',
+          'sentenceStructure',
+          'overallQuality',
+          'strengths',
+          'areasForImprovement',
+          'levelDecisionReason'
+        ])
+        && ia.keys().hasOnly([
+          'grammar',
+          'vocabulary',
+          'naturalExpressions',
+          'sentenceStructure',
+          'overallQuality',
+          'strengths',
+          'areasForImprovement',
+          'levelDecisionReason'
+        ])
+        && ia.grammar is string && ia.grammar.size() <= 1000
+        && ia.vocabulary is string && ia.vocabulary.size() <= 1000
+        && ia.naturalExpressions is string && ia.naturalExpressions.size() <= 1000
+        && ia.sentenceStructure is string && ia.sentenceStructure.size() <= 1000
+        && ia.overallQuality is string && ia.overallQuality.size() <= 1200
+        && ia.strengths is string && ia.strengths.size() <= 1000
+        && ia.areasForImprovement is string && ia.areasForImprovement.size() <= 1000
+        && ia.levelDecisionReason is string && ia.levelDecisionReason.size() <= 1000;
+    }
+
+    function isValidHintStagesList(stages) {
+      return stages is list
+        && stages.size() <= 3
+        && (stages.size() == 0 || (stages[0] is int && stages[0] >= 1 && stages[0] <= 3));
+    }
+
+    function isValidSentenceComparisonsList(items) {
+      return items is list
+        && items.size() <= 15
+        && (items.size() == 0 || (
+          items[0] is map
+          && items[0].keys().hasAll(['original', 'revised', 'note'])
+          && items[0].keys().hasOnly(['original', 'revised', 'note'])
+          && items[0].original is string && items[0].original.size() <= 1000
+          && items[0].revised is string && items[0].revised.size() <= 1000
+          && items[0].note is string && items[0].note.size() <= 1000
+        ));
+    }
+
+    function isValidDiaryEntry(data, entryId) {
+      return data.keys().hasAll([
+          'id',
+          'uid',
+          'studentName',
+          'writingDate',
+          'format',
+          'topic',
+          'levelUsed',
+          'nextLevel',
+          'firstDraft',
+          'finalText',
+          'aiFeedback',
+          'hintsUsedCount',
+          'hintsUsedStages',
+          'koreanHelpViewed',
+          'sentenceComparisons',
+          'improvementAnalysis',
+          'studentReflection',
+          'modelSample',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'uid',
+          'studentName',
+          'writingDate',
+          'format',
+          'coverId',
+          'topic',
+          'levelUsed',
+          'nextLevel',
+          'firstDraft',
+          'finalText',
+          'aiFeedback',
+          'hintsUsedCount',
+          'hintsUsedStages',
+          'koreanHelpViewed',
+          'sentenceComparisons',
+          'improvementAnalysis',
+          'studentReflection',
+          'modelSample',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == entryId
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 100
+        && data.writingDate is string && data.writingDate.size() == 10 && data.writingDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.format is string && data.format in ['free', 'opinion', 'experience']
+        && (!('coverId' in data) || (data.coverId is string && data.coverId.size() <= 40))
+        && data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 300
+        && isValidLevel(data.levelUsed)
+        && isValidLevel(data.nextLevel)
+        && data.firstDraft is string && data.firstDraft.size() >= 1 && data.firstDraft.size() <= 4000
+        && data.finalText is string && data.finalText.size() >= 1 && data.finalText.size() <= 4000
+        && isValidAiFeedback(data.aiFeedback)
+        && data.hintsUsedCount is int && data.hintsUsedCount >= 0 && data.hintsUsedCount <= 3
+        && isValidHintStagesList(data.hintsUsedStages)
+        && data.koreanHelpViewed is bool
+        && isValidSentenceComparisonsList(data.sentenceComparisons)
+        && isValidImprovementAnalysis(data.improvementAnalysis)
+        && data.studentReflection is string && data.studentReflection.size() <= 2000
+        && data.modelSample is string && data.modelSample.size() <= 3000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // User profile progression collection
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isTeacher());
+      allow list: if isTeacher();
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'currentLevel', 'totalEntries', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Saved diary entries collection
+    match /diaryEntries/{entryId} {
+      allow get: if isValidId(entryId) && isVerifiedUser() && (existing().uid == request.auth.uid || isTeacher());
+      allow list: if isVerifiedUser() && (existing().uid == request.auth.uid || isTeacher());
+      allow create: if isValidId(entryId)
+        && isVerifiedUser()
+        && isValidDiaryEntry(incoming(), entryId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(entryId)
+        && isVerifiedUser()
+        && existing().uid == request.auth.uid
+        && isValidDiaryEntry(incoming(), entryId)
+        && incoming().id == existing().id
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['studentReflection', 'updatedAt']);
+      allow delete: if false;
+    }
+  }
+}

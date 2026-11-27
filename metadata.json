@@ -1,0 +1,6 @@
+{
+  "name": "FIVE ALIVE",
+  "description": "A five-sentence English diary coaching app for university students (CEFR B2) with AI Coach Flow feedback, progressive hints, and Before/After revision.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
