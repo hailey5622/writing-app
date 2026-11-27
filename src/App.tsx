@@ -281,6 +281,17 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
+  async function readJsonSafely<T extends { error?: string }>(res: Response): Promise<T> {
+    const raw = await res.text();
+    try {
+      return (raw ? JSON.parse(raw) : {}) as T;
+    } catch {
+      return {
+        error: `Coach Flow API returned an unexpected response (HTTP ${res.status}).`,
+      } as T;
+    }
+  }
+
   const fetchTopics = useCallback(
     async (targetFormat: WritingFormat, targetLevel: CoachingLevel) => {
       setTopicsLoading(true);
@@ -290,8 +301,11 @@ export default function App() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ format: targetFormat, level: targetLevel }),
         });
-        if (!res.ok) throw new Error('Failed to fetch topics');
-        const data = await res.json();
+        const data = await readJsonSafely<{
+          topics?: TopicOption[];
+          error?: string;
+        }>(res);
+        if (!res.ok) throw new Error(data.error || 'Failed to fetch topics');
         if (Array.isArray(data.topics) && data.topics.length > 0) {
           setTopics(data.topics);
           setSelectedTopic(`${data.topics[0].title}: ${data.topics[0].prompt}`);
@@ -366,7 +380,7 @@ export default function App() {
           level,
         }),
       });
-      const data = await res.json();
+      const data = await readJsonSafely<CoachFeedbackPayload & { error?: string }>(res);
       if (!res.ok) {
         setFeedbackError(data.error || 'Could not retrieve Coach Flow feedback.');
         return;
@@ -424,7 +438,7 @@ export default function App() {
           hintsUsedCount: unlockedHints.length,
         }),
       });
-      const data = await res.json();
+      const data = await readJsonSafely<RevisionAnalysisResult & { error?: string }>(res);
       if (!res.ok) {
         setAnalyzeError(data.error || 'Could not compare your revisions.');
         return;
