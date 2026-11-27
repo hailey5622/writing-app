@@ -3,11 +3,10 @@ import express, { type Request, type Response } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import {
-  handleAnalyzeRevisionRequest,
-  handleFeedbackRequest,
-  handleTopicsRequest,
-} from './server/coachService';
+import analyzeRevisionHandler from './api/analyze-revision.js';
+import feedbackHandler from './api/feedback.js';
+import healthHandler from './api/health.js';
+import topicsHandler from './api/topics.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -18,16 +17,20 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
 
+  app.get('/api/health', (_req: Request, res: Response) => {
+    healthHandler(_req, res);
+  });
+
   app.post('/api/topics', async (req: Request, res: Response) => {
-    await handleTopicsRequest(req, res);
+    await topicsHandler(req, res);
   });
 
   app.post('/api/feedback', async (req: Request, res: Response) => {
-    await handleFeedbackRequest(req, res);
+    await feedbackHandler(req, res);
   });
 
   app.post('/api/analyze-revision', async (req: Request, res: Response) => {
-    await handleAnalyzeRevisionRequest(req, res);
+    await analyzeRevisionHandler(req, res);
   });
 
   if (process.env.NODE_ENV !== 'production') {
